@@ -1,5 +1,6 @@
 import { Link, NavLink } from "react-router-dom";
-import { CandlestickChart, RotateCcw } from "lucide-react";
+import { RotateCcw } from "lucide-react";
+import logoUrl from "@/assets/logo.svg";
 import { Button } from "./ui/button";
 import { ThemeToggle } from "./theme";
 import { SearchBox } from "./search-box";
@@ -42,9 +43,7 @@ export function Header({
     <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-[1400px] items-center gap-3 px-4">
         <Link to="/" className="flex items-center gap-2 font-bold tracking-tight">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <CandlestickChart className="h-4 w-4" />
-          </span>
+          <img src={logoUrl} alt="faketrades logo" className="h-8 w-8 rounded-lg" />
           <span className="hidden sm:inline">faketrades</span>
         </Link>
 

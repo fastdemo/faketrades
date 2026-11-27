@@ -208,6 +208,35 @@ export function realizedTotal(state: GameState) {
   return state.trades.reduce((a, t) => a + (t.realizedPnl ?? 0), 0);
 }
 
+/**
+ * Equity curve points from the trade ledger.
+ * Starts at STARTING_CASH at account creation, steps each trade's
+ * realized P&L (sells), then appends the current live equity as the last
+ * point so the curve always ends at "now".
+ */
+export function equityCurve(
+  state: GameState,
+  liveEquity: number
+): { time: number; value: number }[] {
+  const pts: { time: number; value: number }[] = [
+    { time: Math.floor(state.createdAt / 1000), value: STARTING_CASH },
+  ];
+  let running = STARTING_CASH;
+  const sells = [...state.trades]
+    .filter((t) => t.kind === "sell" && t.realizedPnl != null)
+    .sort((a, b) => a.at - b.at);
+  // Buys don't change equity by themselves (cash → shares at market value),
+  // so only realized P&L moves the historical curve.
+  for (const t of sells) {
+    running += t.realizedPnl ?? 0;
+    pts.push({ time: Math.floor(t.at / 1000), value: running });
+  }
+  const now = Math.floor(Date.now() / 1000);
+  const last = pts[pts.length - 1];
+  if (last && now > last.time) pts.push({ time: now, value: liveEquity });
+  return pts;
+}
+
 const KEY = "faketrades.v1";
 
 export function loadGame(): GameState {

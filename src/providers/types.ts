@@ -21,7 +21,8 @@ export interface Quote {
   dayOpen: number;
   dayHigh: number;
   dayLow: number;
-  volume: number;
+  /** may be absent on providers without volume (e.g. Finnhub quote) */
+  volume?: number;
   marketCap?: number;
   /** ms epoch of the quote; provider time */
   asOf: number;

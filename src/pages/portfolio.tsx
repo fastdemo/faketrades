@@ -1,27 +1,34 @@
 import { useMemo } from "react";
 import { useGame } from "@/game/store";
-import { portfolioValue, realizedTotal } from "@/game/engine";
+import { equityCurve, portfolioValue, realizedTotal } from "@/game/engine";
 import { HoldingsTable } from "@/components/holdings-table";
+import { EquityCurve } from "@/components/equity-curve";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { fmtPct, fmtUSD } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 
-export default function PortfolioPage() {
-  const { cash, holdings, quotes, trades } = useGame();
-  const game = useGame();
+export default function PortfolioPage({ dark }: { dark: boolean }) {
+  const { cash, holdings, quotes, trades, createdAt } = useGame();
 
   const priceMap = useMemo(
     () => new Map([...quotes.values()].map((q) => [q.symbol, q.price] as const)),
     [quotes]
   );
   const { equity, positionsValue } = portfolioValue(
-    { version: 1, cash, holdings, orders: [], trades, watchlist: [], createdAt: 0 },
+    { version: 1, cash, holdings, orders: [], trades, watchlist: [], createdAt },
     priceMap
   );
-  const realized = realizedTotal({ version: 1, cash, holdings, orders: [], trades, watchlist: [], createdAt: 0 });
+  const realized = realizedTotal({ version: 1, cash, holdings, orders: [], trades, watchlist: [], createdAt });
   const totalPnl = equity - 5000;
   const totalPct = (totalPnl / 5000) * 100;
-  void game;
+  const curve = useMemo(
+    () =>
+      equityCurve(
+        { version: 1, cash, holdings, orders: [], trades, watchlist: [], createdAt },
+        equity
+      ),
+    [cash, holdings, trades, createdAt, equity]
+  );
 
   const alloc = useMemo(() => {
     if (positionsValue <= 0) return [];
@@ -55,7 +62,17 @@ export default function PortfolioPage() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
-        <HoldingsTable holdings={holdings} quotes={quotes} />
+        <div className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Performance</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <EquityCurve points={curve} dark={dark} />
+            </CardContent>
+          </Card>
+          <HoldingsTable holdings={holdings} quotes={quotes} />
+        </div>
         <Card>
           <CardHeader>
             <CardTitle>Allocation</CardTitle>

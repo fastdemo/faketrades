@@ -6,6 +6,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="faketrades — a $5,000 paper-trading game with real market data. Practice investing with fake money." />
     <title>faketrades — fake money on the stock market</title>
+    <script>
+      // Restore deep links bounced through 404.html on static hosts.
+      // (Cloudflare Worker handles SPA fallback natively; this is a no-op there.)
+      (function () {
+        try {
+          var r = sessionStorage.getItem("ft:redirect");
+          if (r) {
+            sessionStorage.removeItem("ft:redirect");
+            history.replaceState(null, "", r);
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

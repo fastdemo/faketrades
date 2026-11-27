@@ -19,6 +19,11 @@ export class TTLCache {
     }
     return e.value as T;
   }
+  /** Return stale value even past TTL — lets UI paint instantly while refreshing. */
+  peek<T>(key: string): T | null {
+    const e = this.map.get(key);
+    return e ? (e.value as T) : null;
+  }
   set(key: string, value: unknown) {
     this.map.set(key, { value, at: Date.now() });
   }

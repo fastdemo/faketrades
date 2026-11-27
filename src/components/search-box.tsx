@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Search, Star } from "lucide-react";
-import { YahooProvider } from "@/providers/yahoo";
+import { MarketDataProvider } from "@/providers/market-data";
 import { useSearch } from "@/providers/hooks";
 import { Input } from "./ui/input";
 import { Button } from "./ui/button";
 import { cn } from "@/lib/utils";
 
-const provider = new YahooProvider();
+const provider = new MarketDataProvider();
 
 export function SearchBox({
   watchlist,

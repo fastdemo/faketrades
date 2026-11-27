@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
-import { YahooProvider } from "@/providers/yahoo";
-import { useCandles } from "@/providers/hooks";
+import { dataProvider } from "@/providers/instance";
+import { useCandles, useQuotes } from "@/providers/hooks";
 import { useGame } from "@/game/store";
 import { StockChart } from "@/components/stock-chart";
 import { OrderTicket } from "@/components/order-ticket";
@@ -13,7 +13,6 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { fmtCompact, fmtNum, fmtUSD } from "@/lib/utils";
 import type { RangeKey } from "@/providers/types";
 
-const provider = new YahooProvider();
 const RANGES: RangeKey[] = ["1D", "5D", "1M", "6M", "1Y", "5Y"];
 
 export default function SymbolPage({ dark }: { dark: boolean }) {
@@ -21,8 +20,14 @@ export default function SymbolPage({ dark }: { dark: boolean }) {
   const sym = symbol.toUpperCase();
   const [range, setRange] = useState<RangeKey>("1M");
   const { quotes, holdings } = useGame();
-  const { data, loading, error } = useCandles(provider, sym, range);
-  const quote = quotes.get(sym);
+  // Always subscribe to this symbol — search landings have no cached quote yet.
+  const { quotes: live } = useQuotes(dataProvider, [sym], { intervalMs: 15_000 });
+  const { setQuotes } = useGame();
+  useEffect(() => {
+    if (live.size) setQuotes([...live.values()]);
+  }, [live, setQuotes]);
+  const { data, loading, error } = useCandles(dataProvider, sym, range);
+  const quote = quotes.get(sym) ?? live.get(sym);
   const holding = useMemo(
     () => holdings.find((h) => h.symbol === sym),
     [holdings, sym]
@@ -45,7 +50,7 @@ export default function SymbolPage({ dark }: { dark: boolean }) {
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <h1 className="text-2xl font-bold tracking-tight">{quote.symbol}</h1>
                 <span className="text-sm text-muted-foreground">{quote.name}</span>
-                <span className="text-xs text-muted-foreground">· {quote.exchange ?? quote.kind} · delayed</span>
+                <span className="text-xs text-muted-foreground">· {quote.exchange ?? quote.kind} · {quote.delayed ? "delayed" : "live"}</span>
                 <div className="flex w-full items-baseline gap-3" data-numeric>
                   <span className="text-3xl font-bold tabular-nums">{fmtUSD(quote.price)}</span>
                   <PriceChange change={quote.change} changePct={quote.changePct} className="text-base font-medium" />
@@ -90,7 +95,7 @@ export default function SymbolPage({ dark }: { dark: boolean }) {
                 <Stat label="Prev close" value={fmtUSD(quote.prevClose)} />
                 <Stat label="Day high" value={fmtUSD(quote.dayHigh)} />
                 <Stat label="Day low" value={fmtUSD(quote.dayLow)} />
-                <Stat label="Volume" value={fmtNum(quote.volume)} />
+                <Stat label="Volume" value={quote.volume != null ? fmtNum(quote.volume) : "—"} />
                 <Stat label="Mkt cap" value={quote.marketCap ? fmtCompact(quote.marketCap) : "—"} />
                 <Stat label="Currency" value={quote.currency} />
                 <Stat label="Exchange" value={quote.exchange ?? "—"} />

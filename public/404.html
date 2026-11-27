@@ -1,0 +1,22 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>faketrades</title>
+    <script>
+      // GitHub Pages SPA fallback: remember the deep link, boot the app root,
+      // index.html restores the URL before the router starts.
+      (function () {
+        var base = "/faketrades/";
+        try {
+          sessionStorage.setItem(
+            "ft:redirect",
+            location.pathname + (location.search || "") + (location.hash || "")
+          );
+        } catch (e) {}
+        location.replace(base);
+      })();
+    </script>
+  </head>
+  <body></body>
+</html>
