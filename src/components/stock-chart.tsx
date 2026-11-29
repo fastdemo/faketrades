@@ -1,49 +1,104 @@
 import { useEffect, useRef } from "react";
 import {
   createChart,
+  AreaSeries,
   CandlestickSeries,
   ColorType,
+  type IChartApi,
+  type ISeriesApi,
   type UTCTimestamp,
 } from "lightweight-charts";
 import type { Candle } from "@/providers/types";
 import { Skeleton } from "./ui/skeleton";
+import { Button } from "./ui/button";
+import type { ChartStyle } from "./theme";
 
-const RANGE_LABEL: Record<string, string> = {
-  "1D": "5-minute bars · today",
-  "5D": "15-minute bars · 5 days",
-  "1M": "daily bars · 1 month",
-  "6M": "daily bars · 6 months",
-  "1Y": "weekly bars · 1 year",
-  "5Y": "weekly bars · 5 years",
-};
+type AreaApi = ISeriesApi<"Area">;
+type CandleApi = ISeriesApi<"Candlestick">;
+
+function chartOptions(dark: boolean) {
+  return {
+    layout: {
+      background: { type: ColorType.Solid as const, color: "transparent" },
+      textColor: dark ? "#a1a1aa" : "#52525b",
+      fontFamily: "-apple-system, BlinkMacSystemFont, sans-serif",
+      fontSize: 11,
+      attributionLogo: false,
+    },
+    grid: {
+      vertLines: { color: dark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.06)" },
+      horzLines: { color: dark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.06)" },
+    },
+    rightPriceScale: { borderVisible: false },
+    timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false },
+    crosshair: {
+      vertLine: { labelBackgroundColor: dark ? "#3f3f46" : "#71717a" },
+      horzLine: { labelBackgroundColor: dark ? "#3f3f46" : "#71717a" },
+    },
+  };
+}
+
+function upDown(dark: boolean) {
+  return {
+    up: dark ? "#34d399" : "#16a34a",
+    down: dark ? "#f87171" : "#dc2626",
+  };
+}
+
+function cleanCandles(data: Candle[]) {
+  const sorted = [...data].sort((a, b) => a.time - b.time);
+  const seen = new Set<number>();
+  const clean: { time: UTCTimestamp; open: number; high: number; low: number; close: number }[] = [];
+  for (const c of sorted) {
+    if (!Number.isFinite(c.time) || seen.has(c.time)) continue;
+    const { open, high, low, close } = c;
+    if (![open, high, low, close].every(Number.isFinite)) continue;
+    if (high < Math.max(open, close) || low > Math.min(open, close)) continue;
+    seen.add(c.time);
+    clean.push({ time: c.time as UTCTimestamp, open, high, low, close });
+  }
+  return clean;
+}
+
+function toLine(
+  clean: { time: UTCTimestamp; close: number }[]
+): { time: UTCTimestamp; value: number }[] {
+  return clean.map((c) => ({ time: c.time, value: c.close }));
+}
 
 export function StockChart({
   candles,
   loading,
-  range,
+  error,
+  onRetry,
   dark,
+  style,
 }: {
   candles: Candle[] | null;
   loading: boolean;
-  range: string;
+  error: string | null;
+  onRetry?: () => void;
   dark: boolean;
+  style: ChartStyle;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const candlesRef = useRef<Candle[] | null>(candles);
-  candlesRef.current = candles;
+  const chartRef = useRef<IChartApi | null>(null);
+  const seriesRef = useRef<AreaApi | CandleApi | null>(null);
+  const styleRef = useRef<ChartStyle>(style);
+  styleRef.current = style;
   const darkRef = useRef(dark);
   darkRef.current = dark;
-  const rangeRef = useRef(range);
-  rangeRef.current = range;
+  const candlesRef = useRef<Candle[] | null>(candles);
+  candlesRef.current = candles;
 
+  // Create once the host is laid out. The host div is ALWAYS rendered
+  // (loading/error are overlays), so the chart is never orphaned on a
+  // detached node when ranges switch or skeletons flash.
   useEffect(() => {
     let cancelled = false;
-    let chart: ReturnType<typeof createChart> | null = null;
-    let ro: ResizeObserver | null = null;
     let t: ReturnType<typeof setTimeout> | null = null;
+    let ro: ResizeObserver | null = null;
 
-    // Wait for the host div to actually be in the DOM. With conditional
-    // rendering (skeleton → chart), the ref is null on the first pass.
     const start = () => {
       if (cancelled) return;
       const host = hostRef.current;
@@ -51,72 +106,32 @@ export function StockChart({
         t = setTimeout(start, 50);
         return;
       }
-
-      const isDark = () => darkRef.current;
-      chart = createChart(host, {
+      const chart = createChart(host, {
         autoSize: true,
-        layout: {
-          background: { type: ColorType.Solid, color: "transparent" },
-          textColor: isDark() ? "#a1a1aa" : "#52525b",
-          fontFamily: "-apple-system, BlinkMacSystemFont, sans-serif",
-          fontSize: 11,
+        ...chartOptions(darkRef.current),
+        handleScroll: {
+          mouseWheel: true,
+          pressedMouseMove: true,
+          horzTouchDrag: true,
+          vertTouchDrag: false,
         },
-        grid: {
-          vertLines: { color: isDark() ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.06)" },
-          horzLines: { color: isDark() ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.06)" },
+        handleScale: {
+          mouseWheel: true,
+          pinch: true,
+          axisPressedMouseMove: { time: true, price: false },
+          axisDoubleClickReset: true,
         },
-        rightPriceScale: { borderVisible: false },
-        timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false },
-        crosshair: {
-          vertLine: { labelBackgroundColor: isDark() ? "#3f3f46" : "#71717a" },
-          horzLine: { labelBackgroundColor: isDark() ? "#3f3f46" : "#71717a" },
-        },
+        kineticScroll: { mouse: false, touch: true },
       });
-
-      const darkNow = isDark();
-      const series = chart.addSeries(CandlestickSeries, {
-        upColor: darkNow ? "#34d399" : "#16a34a",
-        downColor: darkNow ? "#f87171" : "#dc2626",
-        wickUpColor: darkNow ? "#34d399" : "#16a34a",
-        wickDownColor: darkNow ? "#f87171" : "#dc2626",
-        borderVisible: false,
-      });
-
-      const paint = () => {
-        if (cancelled) return;
-        const data = candlesRef.current;
-        if (!data || data.length === 0) {
-          // candles arrive after mount — keep retrying, don't give up
-          t = setTimeout(paint, 250);
-          return;
-        }
-        const sorted = [...data].sort((a, b) => a.time - b.time);
-        // de-dupe + drop bad bars — the #1 lightweight-charts crash source
-        const seen = new Set<number>();
-        const clean = [];
-        for (const c of sorted) {
-          if (!Number.isFinite(c.time) || seen.has(c.time)) continue;
-          const { open, high, low, close } = c;
-          if (![open, high, low, close].every(Number.isFinite)) continue;
-          if (high < Math.max(open, close) || low > Math.min(open, close)) continue;
-          seen.add(c.time);
-          clean.push({ time: c.time as UTCTimestamp, open, high, low, close });
-        }
-        if (clean.length === 0 || !chart) return;
-        try {
-          series.setData(clean);
-          (chart as ReturnType<typeof createChart>).timeScale().fitContent();
-        } catch {
-          t = setTimeout(paint, 250);
-        }
-      };
-
-      paint();
+      chartRef.current = chart;
+      buildSeries(chart, styleRef.current, darkRef.current);
+      // paint whatever data already arrived while we waited
+      paint(chart);
       ro =
         typeof ResizeObserver !== "undefined"
           ? new ResizeObserver(() => {
               try {
-                chart?.timeScale().fitContent();
+                chartRef.current?.timeScale().fitContent();
               } catch {
                 /* ignore */
               }
@@ -126,40 +141,141 @@ export function StockChart({
     };
 
     start();
-
     return () => {
       cancelled = true;
       if (t) clearTimeout(t);
       ro?.disconnect();
-      chart?.remove();
+      chartRef.current?.remove();
+      chartRef.current = null;
+      seriesRef.current = null;
     };
-    // Mount ONCE. Re-mounting per candle/theme/range change was the flake:
-    // each re-create raced setData and sometimes painted an empty chart.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (loading)
-    return (
-      <div className="space-y-2">
-        <Skeleton className="h-[320px] w-full" />
-      </div>
-    );
-  if (!candles || candles.length === 0)
-    return (
-      <div className="flex h-[320px] items-center justify-center rounded-lg border text-center text-sm text-muted-foreground">
-        <p>
-          Chart is retrying — the free data relays are busy.
-          <br />
-          Quotes and trading below still work.
-        </p>
-      </div>
-    );
+  const buildSeries = (chart: IChartApi, s: ChartStyle, isDark: boolean) => {
+    const { up, down } = upDown(isDark);
+    if (s === "line") {
+      seriesRef.current = chart.addSeries(AreaSeries, {
+        lineColor: up,
+        topColor: up + "44",
+        bottomColor: up + "00",
+        lineWidth: 2,
+      });
+    } else {
+      seriesRef.current = chart.addSeries(CandlestickSeries, {
+        upColor: up,
+        downColor: down,
+        wickUpColor: up,
+        wickDownColor: down,
+        borderVisible: false,
+      });
+    }
+  };
+
+  const paint = (chart?: IChartApi | null) => {
+    const c = chart ?? chartRef.current;
+    const series = seriesRef.current;
+    if (!c || !series) return;
+    const data = candlesRef.current;
+    if (!data || data.length === 0) return;
+    const clean = cleanCandles(data);
+    if (clean.length === 0) return;
+    const s = styleRef.current;
+    const { up, down } = upDown(darkRef.current);
+    try {
+      if (s === "line") {
+        const last = clean[clean.length - 1].close;
+        const first = clean[0].close;
+        const col = last >= first ? up : down;
+        (series as AreaApi).applyOptions({ lineColor: col, topColor: col + "44", bottomColor: col + "00" });
+        (series as AreaApi).setData(toLine(clean));
+      } else {
+        (series as CandleApi).setData(clean);
+      }
+      // Clamp the visible window: at most ~120 bars, anchored to the right
+      // edge so users can't scroll/zoom out into an empty void.
+      try {
+        const last = clean[clean.length - 1].time;
+        const firstVisible = clean[Math.max(0, clean.length - 120)].time;
+        c.timeScale().setVisibleRange({ from: firstVisible, to: last });
+      } catch {
+        c.timeScale().fitContent();
+      }
+    } catch {
+      /* transient — next paint retries */
+    }
+  };
+
+  // Repaint when new candles arrive. If the style flipped, rebuild the
+  // series first — lightweight-charts series are single-type.
+  const prevStyle = useRef<ChartStyle>(style);
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    if (prevStyle.current !== style) {
+      prevStyle.current = style;
+      try {
+        if (seriesRef.current) chart.removeSeries(seriesRef.current);
+      } catch {
+        /* ignore */
+      }
+      buildSeries(chart, style, dark);
+      styleRef.current = style;
+    }
+    paint(chart);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [candles, style]);
+
+  // Recolor in place on theme toggle — no remount, no data loss.
+  useEffect(() => {
+    chartRef.current?.applyOptions(chartOptions(dark));
+    if (seriesRef.current && styleRef.current === "line") {
+      paint(chartRef.current);
+    } else if (seriesRef.current && styleRef.current === "candles") {
+      const { up, down } = upDown(dark);
+      try {
+        (seriesRef.current as CandleApi).applyOptions({
+          upColor: up,
+          downColor: down,
+          wickUpColor: up,
+          wickDownColor: down,
+        });
+      } catch {
+        /* ignore */
+      }
+    }
+  }, [dark]);
+
+  const hasData = !!candles && candles.length > 0;
+  const showFullOverlay = !hasData && (loading || !!error);
+
   return (
     <div>
-      <div ref={hostRef} className="h-[320px] w-full sm:h-[400px]" />
-      <p className="mt-1 text-[11px] text-muted-foreground">
-        {RANGE_LABEL[range] ?? ""} · delayed data
-      </p>
+      <div className="relative">
+        <div ref={hostRef} className="h-[320px] w-full sm:h-[400px]" />
+        {hasData && loading && (
+          <div className="absolute right-2 top-2 rounded-full bg-muted px-2.5 py-1 text-[11px] text-muted-foreground">
+            Updating…
+          </div>
+        )}
+        {showFullOverlay && (
+          <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-card">
+            {loading ? (
+              <Skeleton className="h-full w-full" />
+            ) : (
+              <div className="px-6 text-center">
+                <p className="text-sm text-muted-foreground">
+                  {error ? `Chart unavailable: ${error}` : "No chart data for this range."}
+                </p>
+                {onRetry && (
+                  <Button variant="outline" size="sm" className="mt-3" onClick={onRetry}>
+                    Retry
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

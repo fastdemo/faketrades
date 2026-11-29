@@ -13,7 +13,7 @@ import { toast } from "sonner";
 
 type Side = "buy" | "sell";
 
-export function OrderTicket({ quote }: { quote: Quote }) {
+export function OrderTicket({ quote, stretch }: { quote: Quote; stretch?: boolean }) {
   const { cash, holdings, buyMarket, sellMarket, placeOrder, lastError, clearError } = useGame();
   const [side, setSide] = useState<Side>("buy");
   const [type, setType] = useState<"market" | "limit" | "stop">("market");
@@ -56,16 +56,16 @@ export function OrderTicket({ quote }: { quote: Quote }) {
   };
 
   return (
-    <Card>
+    <Card className={stretch ? "flex h-full flex-1 flex-col" : undefined}>
       <CardHeader>
         <CardTitle>
           Trade {quote.symbol}
           <span className="ml-2 text-xs font-normal text-muted-foreground">
-            {fmtUSD(quote.price)} · delayed
+            {fmtUSD(quote.price)}
           </span>
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-3">
+      <CardContent className={stretch ? "flex flex-1 flex-col space-y-3" : "space-y-3"}>
         {/* Buy / Sell side-by-side — never a toggle you can misfire */}
         <div className="grid grid-cols-2 gap-2">
           <Button variant={side === "buy" ? "buy" : "outline"} onClick={() => setSide("buy")}>
@@ -144,16 +144,18 @@ export function OrderTicket({ quote }: { quote: Quote }) {
           <span>Own <b className="text-foreground">{holding?.qty ?? 0}</b></span>
         </div>
 
-        <Button
-          className={cn("w-full", side === "buy" ? "" : "")}
-          variant={side === "buy" ? "buy" : "sell"}
-          disabled={!valid}
-          onClick={() => (type === "market" ? submit() : setConfirm(true))}
-        >
-          {type === "market"
-            ? `${side === "buy" ? "Buy" : "Sell"} ${Number.isFinite(qty) ? qty : "—"} @ market`
-            : `Review ${type} order`}
-        </Button>
+        <div className={cn(stretch ? "mt-0 lg:mt-auto" : undefined)}>
+          <Button
+            className={cn("w-full", side === "buy" ? "" : "")}
+            variant={side === "buy" ? "buy" : "sell"}
+            disabled={!valid}
+            onClick={() => (type === "market" ? submit() : setConfirm(true))}
+          >
+            {type === "market"
+              ? `${side === "buy" ? "Buy" : "Sell"} ${Number.isFinite(qty) ? qty : "—"} @ market`
+              : `Review ${type} order`}
+          </Button>
+        </div>
 
         <Dialog open={confirm} onOpenChange={setConfirm}>
           <DialogContent>

@@ -1,4 +1,6 @@
+import { useEffect } from "react";
 import { Link } from "react-router-dom";
+import { PageHeader } from "./dashboard";
 import { useGame } from "@/game/store";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -6,6 +8,9 @@ import { fmtUSD } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 
 export default function HistoryPage() {
+  useEffect(() => {
+    document.title = "history - faketrades";
+  }, []);
   const { trades } = useGame();
   const rows = [...trades].reverse();
 
@@ -26,13 +31,10 @@ export default function HistoryPage() {
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-4 px-4 py-4">
-      <div className="flex items-center">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight">History</h1>
-          <p className="text-xs text-muted-foreground">Every fill, with realized P&amp;L on sells.</p>
-        </div>
+      <div className="flex items-start justify-between gap-3">
+        <PageHeader title="History" sub="Your list of past transactions and trades." />
         {rows.length > 0 && (
-          <Button variant="outline" size="sm" className="ml-auto" onClick={download}>
+          <Button variant="outline" size="sm" className="mt-1 shrink-0" onClick={download}>
             Export CSV
           </Button>
         )}

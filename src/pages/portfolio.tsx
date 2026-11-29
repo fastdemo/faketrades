@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
+import { PageHeader } from "./dashboard";
 import { useGame } from "@/game/store";
 import { equityCurve, portfolioValue, realizedTotal } from "@/game/engine";
 import { HoldingsTable } from "@/components/holdings-table";
@@ -9,6 +10,10 @@ import { cn } from "@/lib/utils";
 
 export default function PortfolioPage({ dark }: { dark: boolean }) {
   const { cash, holdings, quotes, trades, createdAt } = useGame();
+
+  useEffect(() => {
+    document.title = "portfolio - faketrades";
+  }, []);
 
   const priceMap = useMemo(
     () => new Map([...quotes.values()].map((q) => [q.symbol, q.price] as const)),
@@ -44,9 +49,9 @@ export default function PortfolioPage({ dark }: { dark: boolean }) {
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-4 px-4 py-4">
-      <h1 className="text-xl font-bold tracking-tight">Portfolio</h1>
+      <PageHeader title="Portfolio" sub="Your total accumulated fake assets." />
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" data-numeric>
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4" data-numeric>
         <Kpi label="Equity" value={fmtUSD(equity)} />
         <Kpi label="Cash" value={fmtUSD(cash)} />
         <Kpi
@@ -61,23 +66,22 @@ export default function PortfolioPage({ dark }: { dark: boolean }) {
         />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
-        <div className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Performance</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <EquityCurve points={curve} dark={dark} />
-            </CardContent>
-          </Card>
-          <HoldingsTable holdings={holdings} quotes={quotes} />
-        </div>
-        <Card>
+      {/* Bento row: Performance spans Equity+Cash+Total P&L, Allocation
+          matches Realized P&L exactly. Edges align. */}
+      <div className="grid items-stretch gap-4 lg:grid-cols-4">
+        <Card className="flex min-w-0 flex-col lg:col-span-3">
+          <CardHeader>
+            <CardTitle>Performance</CardTitle>
+          </CardHeader>
+          <CardContent className="flex min-h-0 flex-1 flex-col justify-center">
+            <EquityCurve points={curve} dark={dark} />
+          </CardContent>
+        </Card>
+        <Card className="flex min-w-0 flex-col">
           <CardHeader>
             <CardTitle>Allocation</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-2">
+          <CardContent className="flex min-h-0 flex-1 flex-col justify-center space-y-2">
             {alloc.length === 0 && (
               <p className="text-xs text-muted-foreground">No positions — allocation appears after your first buy.</p>
             )}
@@ -104,6 +108,12 @@ export default function PortfolioPage({ dark }: { dark: boolean }) {
             )}
           </CardContent>
         </Card>
+      </div>
+
+      {/* Positions spans the full row width like the KPI grid above. */}
+      <div>
+        <h2 className="mb-2 text-sm font-semibold">Positions</h2>
+        <HoldingsTable holdings={holdings} quotes={quotes} />
       </div>
     </div>
   );

@@ -3,15 +3,10 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'path';
 
-import { cloudflare } from "@cloudflare/vite-plugin";
-
-// GitHub Pages project site: https://fastdemo.github.io/faketrades/
-// Cloudflare Worker serves from domain root with SPA fallback instead.
-const base = process.env.CF_WORKER === "1" ? "/" : "/faketrades/";
-
+// Cloudflare Worker serves from domain root with SPA fallback.
 export default defineConfig({
-  base,
-  plugins: [react(), tailwindcss(), cloudflare()],
+  base: '/',
+  plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),

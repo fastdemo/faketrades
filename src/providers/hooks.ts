@@ -108,27 +108,40 @@ export function useCandles(
   const [data, setData] = useState<Candle[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [nonce, setNonce] = useState(0);
 
   useEffect(() => {
     let alive = true;
     setLoading(true);
     setError(null);
+    // Clear on symbol/range change so a previous symbol's candles can never
+    // paint under the new chart (the old range-switch ghost bug). Cache
+    // fills back in below if the network is slow.
+    setData(null);
     const cacheKey = `c:${symbol}:${range}`;
     const hit = candleCache.get<Candle[]>(cacheKey);
-    if (hit) {
+    // Serve cache instantly AND still refresh.
+    if (hit && hit.length > 0) {
       setData(hit);
-      setLoading(false);
-      return;
+      setError(null);
     }
     provider
       .candles(symbol, range)
       .then((d) => {
         if (!alive) return;
-        candleCache.set(cacheKey, d);
-        setData(d);
+        if (d.length > 0) {
+          candleCache.set(cacheKey, d);
+          setData(d);
+          setError(null);
+        } else if (!hit?.length) {
+          setData([]);
+        }
       })
       .catch((e: unknown) => {
         if (!alive) return;
+        // Keep stale candles visible; surface the error as a banner via
+        // the error field (chart shows retry instead of blanking).
+        if (!hit?.length) setData(null);
         setError(e instanceof Error ? e.message : "chart failed");
       })
       .finally(() => {
@@ -137,9 +150,9 @@ export function useCandles(
     return () => {
       alive = false;
     };
-  }, [provider, symbol, range]);
+  }, [provider, symbol, range, nonce]);
 
-  return { data, loading, error };
+  return { data, loading, error, retry: () => setNonce((n) => n + 1) };
 }
 
 /** Debounced symbol search for the search box. */

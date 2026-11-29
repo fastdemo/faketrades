@@ -13,7 +13,8 @@
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.19 0.01 260);
   --primary: oklch(0.55 0.19 255); /* trade blue */
-  --primary-foreground: oklch(0.99 0.002 240);
+  /* blue buttons always carry white text, both themes (explicit owner rule) */
+  --primary-foreground: #ffffff;
   --secondary: oklch(0.95 0.008 250);
   --secondary-foreground: oklch(0.28 0.02 260);
   --muted: oklch(0.95 0.008 250);
@@ -48,7 +49,8 @@
   --popover: oklch(0.2 0.01 260);
   --popover-foreground: oklch(0.94 0.006 250);
   --primary: oklch(0.65 0.18 252); /* brighter trade blue for dark */
-  --primary-foreground: oklch(0.14 0.01 260);
+  /* blue buttons always carry white text, both themes (explicit owner rule) */
+  --primary-foreground: #ffffff;
   --secondary: oklch(0.25 0.015 260);
   --secondary-foreground: oklch(0.94 0.006 250);
   --muted: oklch(0.25 0.015 260);
@@ -122,5 +124,46 @@
   table,
   [data-numeric] {
     font-variant-numeric: tabular-nums;
+  }
+}
+
+/* TradingView logo is baked into the chart canvas — keep every canvas
+   borderless in both themes so the watermark never shows a box edge. */
+:is(canvas) {
+  outline: none;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes ft-rise {
+    from {
+      opacity: 0;
+      transform: translateY(6px) scale(0.99);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+  @keyframes ft-fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  .palette-overlay {
+    animation: ft-fade 160ms ease-out;
+  }
+  .palette-panel {
+    animation: ft-rise 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  main > div {
+    animation: ft-fade 160ms ease-out;
+  }
+  button:active,
+  a:active {
+    transform: translateY(0.5px);
   }
 }
