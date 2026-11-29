@@ -30,7 +30,18 @@ function chartOptions(dark: boolean) {
       horzLines: { color: dark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.06)" },
     },
     rightPriceScale: { borderVisible: false },
-    timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false },
+    timeScale: {
+      borderVisible: false,
+      timeVisible: true,
+      secondsVisible: false,
+      // the clamp: users can pan/zoom freely inside the data, but never
+      // into empty space on either side
+      lockVisibleTimeRangeOnResize: true,
+      rightOffset: 2,
+      barSpacing: 9,
+      minBarSpacing: 4,
+      shiftVisibleRangeOnNewBar: true,
+    },
     crosshair: {
       vertLine: { labelBackgroundColor: dark ? "#3f3f46" : "#71717a" },
       horzLine: { labelBackgroundColor: dark ? "#3f3f46" : "#71717a" },
@@ -191,13 +202,12 @@ export function StockChart({
       } else {
         (series as CandleApi).setData(clean);
       }
-      // Clamp the visible window: at most ~120 bars, anchored to the right
-      // edge so users can't scroll/zoom out into an empty void.
-      try {
-        const last = clean[clean.length - 1].time;
-        const firstVisible = clean[Math.max(0, clean.length - 120)].time;
-        c.timeScale().setVisibleRange({ from: firstVisible, to: last });
-      } catch {
+      // Initial framing only: fit the data once per dataset. After that the
+      // visible range belongs to the user — never call fitContent again, or
+      // every repaint would yank the view back and break the clamp.
+      const key = `${s}:${clean.length}:${clean[0].time}:${clean[clean.length - 1].time}`;
+      if (key !== lastFramedKey.current) {
+        lastFramedKey.current = key;
         c.timeScale().fitContent();
       }
     } catch {
@@ -205,14 +215,18 @@ export function StockChart({
     }
   };
 
+  const lastFramedKey = useRef<string | null>(null);
+
   // Repaint when new candles arrive. If the style flipped, rebuild the
-  // series first — lightweight-charts series are single-type.
+  // series first — lightweight-charts series are single-type. The frame key
+  // resets so the new dataset gets one fitContent, then stays put.
   const prevStyle = useRef<ChartStyle>(style);
   useEffect(() => {
     const chart = chartRef.current;
     if (!chart) return;
     if (prevStyle.current !== style) {
       prevStyle.current = style;
+      lastFramedKey.current = null;
       try {
         if (seriesRef.current) chart.removeSeries(seriesRef.current);
       } catch {

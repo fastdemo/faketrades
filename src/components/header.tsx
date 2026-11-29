@@ -1,4 +1,4 @@
-import { Link, NavLink, useLocation } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 import { Menu, Search, Settings, X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "./ui/button";
@@ -18,7 +18,6 @@ const nav = [
 export function Header() {
   const { cash, holdings, quotes, trades, watchlist } = useGame();
   const { open } = useCommandPalette();
-  const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const priceMap = new Map([...quotes.values()].map((q) => [q.symbol, q.price]));
   const { equity, positionsValue } = portfolioValue(
@@ -34,9 +33,9 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-[1400px] items-center gap-3 px-4">
+      <div className="mx-auto flex h-16 max-w-[1400px] flex-wrap items-center gap-x-3 gap-y-0 px-4">
         <Link to="/" className="flex items-center gap-2 font-bold tracking-tight">
-          <svg viewBox="0 0 32 32" className="h-8 w-8 rounded-lg" aria-hidden>
+          <svg viewBox="0 0 32 32" className="h-8 w-8" aria-hidden>
             <rect width="32" height="32" rx="7" fill="#0a84ff" />
             <path d="M7 20l5-6 4 3 4-7 5 5" stroke="white" strokeWidth="2.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
@@ -61,18 +60,23 @@ export function Header() {
           ))}
         </nav>
 
-        <div className="ml-auto hidden items-center gap-5 md:flex" data-numeric>
-          <div className="text-right">
+        {/* equity strip lives INSIDE the single top row: compact inline on
+            small screens, labeled blocks on md+. ONE navbar total. */}
+        <div className="order-3 flex w-full items-center gap-3 overflow-x-auto whitespace-nowrap border-t border-border/60 py-1.5 text-xs md:order-none md:ml-auto md:flex md:w-auto md:items-center md:gap-5 md:border-0 md:py-0" data-numeric>
+          <span className="text-muted-foreground md:hidden">Equity <b className="text-foreground">{fmtUSD(equity)}</b></span>
+          <span className="text-muted-foreground md:hidden">Day <b className={dayPnl >= 0 ? "text-up" : "text-down"}>{fmtUSD(dayPnl, { sign: true })}</b></span>
+          <span className="text-muted-foreground md:hidden">Cash <b className="text-foreground">{fmtUSD(cash)}</b></span>
+          <div className="hidden text-right md:block">
             <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Equity</div>
             <div className="text-sm font-semibold tabular-nums">{fmtUSD(equity)}</div>
           </div>
-          <div className="text-right">
+          <div className="hidden text-right md:block">
             <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Day</div>
             <div className={cn("text-sm font-semibold tabular-nums", dayPnl >= 0 ? "text-up" : "text-down")}>
               {fmtUSD(dayPnl, { sign: true })}
             </div>
           </div>
-          <div className="hidden text-right sm:block">
+          <div className="hidden text-right sm:block md:hidden lg:block">
             <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Cash</div>
             <div className="text-sm font-semibold tabular-nums">{fmtUSD(cash)}</div>
           </div>
@@ -94,7 +98,7 @@ export function Header() {
           </div>
         </div>
 
-        <div className={`flex items-center gap-1 ${"ml-auto md:ml-0"}`}>
+        <div className="ml-auto flex items-center gap-1 md:ml-0">
           <Button variant="ghost" size="icon" title="Search (⌘K)" onClick={open} aria-label="Search">
             <Search className="h-4 w-4" />
           </Button>
@@ -152,13 +156,6 @@ export function Header() {
             )}
           </div>
         </div>
-      </div>
-      {/* second visual row of the SAME navbar: equity strip stays in the
-          top bar on small screens, below the main row — one header total */}
-      <div className="flex items-center gap-4 overflow-x-auto whitespace-nowrap border-t px-4 py-1.5 text-xs md:hidden" data-numeric key={location.pathname}>
-        <span className="text-muted-foreground">Equity <b className="text-foreground">{fmtUSD(equity)}</b></span>
-        <span className="text-muted-foreground">Day <b className={dayPnl >= 0 ? "text-up" : "text-down"}>{fmtUSD(dayPnl, { sign: true })}</b></span>
-        <span className="text-muted-foreground">Cash <b className="text-foreground">{fmtUSD(cash)}</b></span>
       </div>
     </header>
   );
